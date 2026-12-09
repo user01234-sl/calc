@@ -157,5 +157,4 @@ calc/
 
 ## License
 
-No license has been added yet. If you plan to share or reuse this, add one
-(e.g. `MIT`) via a `LICENSE` file.
+Released under the [MIT License](LICENSE).
