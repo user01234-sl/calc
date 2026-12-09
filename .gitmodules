@@ -1,0 +1,6 @@
+[submodule "deps/ftxui"]
+	path = deps/ftxui
+	url = https://github.com/ArthurSonzogni/ftxui.git
+[submodule "deps/exprtk"]
+	path = deps/exprtk
+	url = https://github.com/ArashPartow/exprtk.git
