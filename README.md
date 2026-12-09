@@ -56,7 +56,7 @@ Everything is fetched/built automatically by the install script.
 git clone --recurse-submodules https://github.com/user01234-sl/calc.git
 cd calc
 ./install.sh            # build -> ./build/calc
-./install.sh --install  # also install to $PREFIX/bin/calc
+./install.sh --install  # also install to ~/.local/bin/calc
 ./install.sh --test     # build and run the tests
 ```
 

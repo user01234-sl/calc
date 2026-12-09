@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./install.sh             Build only (binary at ./build/calc)
-#   ./install.sh --install   Build and install to $PREFIX/bin/calc
+#   ./install.sh --install   Build and install to ~/.local/bin/calc
 #   ./install.sh --test      Build and run the unit tests
 #   ./install.sh --clean     Remove the build directory first
 #
@@ -13,8 +13,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-PREFIX="${PREFIX:-/usr/local}"
 CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
+INSTALL_DIR="${INSTALL_DIR:-${HOME}/.local/bin}"
 DOCTEST_VERSION="v2.4.11"
 
 info()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -33,7 +33,7 @@ for arg in "$@"; do
         --test|-t)    DO_TEST=1 ;;
         --clean|-c)   DO_CLEAN=1 ;;
         --help|-h)
-            sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) die "unknown option: $arg (try --help)" ;;
@@ -104,11 +104,15 @@ fi
 
 # --- Optional install ---------------------------------------------------
 if [ "$DO_INSTALL" -eq 1 ]; then
-    info "Installing to $PREFIX/bin/calc"
-    mkdir -p "$PREFIX/bin"
-    cp build/calc "$PREFIX/bin/calc"
-    chmod +x "$PREFIX/bin/calc"
-    info "Installed: $PREFIX/bin/calc"
+    info "Installing to $INSTALL_DIR/calc"
+    mkdir -p "$INSTALL_DIR"
+    cp build/calc "$INSTALL_DIR/calc"
+    chmod +x "$INSTALL_DIR/calc"
+    info "Installed: $INSTALL_DIR/calc"
+    case ":$PATH:" in
+        *":$INSTALL_DIR:"*) ;;
+        *) warn "$INSTALL_DIR is not on your PATH; add it to run 'calc' directly." ;;
+    esac
 else
     info "Build complete: $SCRIPT_DIR/build/calc"
     info "Run it with: ./build/calc"
