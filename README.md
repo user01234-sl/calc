@@ -1,0 +1,161 @@
+# calc
+
+A terminal (TUI) calculator written in C++17, using
+[FTXUI](https://github.com/ArthurSonzogni/FTXUI) for the interface and
+[exprtk](https://github.com/ArashPartow/exprtk) for expression evaluation.
+
+It supports full arithmetic with precedence, persistent variables, constants,
+a recallable command history, and a few `:` commands — all live in the terminal.
+
+## Preview
+
+```text
+┌───────────────────────────────────────────────┐
+│               C++ TUI Calculator              │
+├───────────────────────────────────────────────┤
+│ = 153.93804                                   │
+├───────────────────────────────────────────────┤
+│ Variables                                     │
+│   r = 7                                       │
+├───────────────────────────────────────────────┤
+│ History                                       │
+│   r = 7  =  7                                 │
+│   pi * r^2  =  153.93804                       │
+├───────────────────────────────────────────────┤
+│  > _                                          │
+├───────────────────────────────────────────────┤
+│ Enter: evaluate   Up/Down: history   :help    │
+└───────────────────────────────────────────────┘
+```
+
+## Features
+
+- **Arithmetic** with operator precedence: `+ - * / %`, `^`, plus functions
+  like `pow`, `sqrt`, `sin`, `cos`, `log`, …
+- **Variables** that persist between expressions: `x = 5`, then `x * 2` → `10`
+- **Constants**: `pi`, `e` (and exprtk's `epsilon`, `inf`)
+- **`ans`**: the previous result (`ans * 2`)
+- **History**: browse past inputs with `↑` / `↓`
+- **Commands**: `:help`, `:vars`, `:del <name>`, `:clear`, `:quit`
+- **Live variables panel** and colored results/errors
+- **Unit tests** with [doctest](https://github.com/doctest/doctest)
+
+## Requirements
+
+- A C++17 compiler (clang or g++ works)
+- CMake 3.16+
+- git (for the submodules)
+
+Everything is fetched/built automatically by the install script.
+
+## Install & build
+
+### Quick start (Termux / Linux)
+
+```bash
+git clone --recurse-submodules https://github.com/user01234-sl/calc.git
+cd calc
+./install.sh            # build -> ./build/calc
+./install.sh --install  # also install to $PREFIX/bin/calc
+./install.sh --test     # build and run the tests
+```
+
+`install.sh` checks for `git`, `cmake`, and a compiler, installing them with
+`pkg install -y` (Termux) or `apt` if they're missing, then builds everything.
+
+### Manual build
+
+```bash
+# Termux prerequisites
+pkg install clang cmake git
+
+# If you cloned without --recurse-submodules:
+git submodule update --init --recursive
+
+# Build
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+
+# Run
+./build/calc
+```
+
+> The `deps/doctest/doctest.h` header is vendored in the repo, so tests build
+> without any extra download step.
+
+## Usage
+
+Type an expression and press **Enter**.
+
+| Input            | Result                          |
+|------------------|---------------------------------|
+| `3 + 4 * 2`      | `11`                            |
+| `(1 + 2) * 3`    | `9`                             |
+| `x = 5`          | `5` (defines variable `x`)      |
+| `x * 2`          | `10`                            |
+| `pi * r^2`       | circle area (with `r` defined)  |
+| `ans + 1`        | last result plus one            |
+| `1e3 + 1`        | `1001` (scientific notation)    |
+
+### Keyboard
+
+| Key         | Action                    |
+|-------------|---------------------------|
+| `Enter`     | Evaluate / run command    |
+| `↑` / `↓`   | Browse history            |
+| `Backspace` | Delete a character        |
+| `Esc`       | Quit                      |
+
+### Commands
+
+| Command        | Effect                                          |
+|----------------|-------------------------------------------------|
+| `:help`        | List commands (also `:h`, `:?`)                 |
+| `:vars`        | Print all variables and their values            |
+| `:del <name>`  | Delete a variable                               |
+| `:clear`       | Remove all variables (keeps `pi`, `e`, `ans`)   |
+| `:quit`        | Exit (also `:q`, `:exit`)                       |
+
+## Testing
+
+```bash
+ctest --test-dir build --output-on-failure
+# or run the binary directly:
+./build/calc_tests
+```
+
+The suite (`tests/test_calc.cpp`) covers arithmetic and precedence, assignment
+and compound assignment, constants, scientific notation, comparison operators,
+multi-statement input, `ans`, `remove_variable`, `clear`, and error handling.
+
+## Project layout
+
+```
+calc/
+├── CMakeLists.txt        # ftxui + calc_core lib + calc app + calc_tests
+├── install.sh            # dependency check, build, optional install/test
+├── main.cpp              # FTXUI terminal interface
+├── include/calc.hpp      # Engine interface (pimpl)
+├── src/calc.cpp          # exprtk engine + assignment normalizer
+├── tests/test_calc.cpp   # doctest unit tests
+└── deps/
+    ├── ftxui/            # TUI library (git submodule, compiled)
+    ├── exprtk/           # math expression parser (git submodule, header-only)
+    └── doctest/          # test framework (vendored single header)
+```
+
+## Notes on design
+
+- **Assignment vs. equality:** exprtk uses `:=` for assignment and `=` for
+  equality. The engine rewrites a bare `=` into `:=` when the left side is a
+  variable, so `x = 5` assigns while `x == 5` still compares.
+- **Variable storage:** variables are backed by a `std::map`, whose entries have
+  stable addresses, so exprtk's references stay valid as more variables are
+  added.
+- **Undefined variables are errors:** only assignment targets are created
+  automatically, so a typo surfaces as an error instead of silently becoming `0`.
+
+## License
+
+No license has been added yet. If you plan to share or reuse this, add one
+(e.g. `MIT`) via a `LICENSE` file.

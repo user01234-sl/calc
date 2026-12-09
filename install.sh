@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+#
+# install.sh — build (and optionally install) the calc TUI calculator.
+#
+# Usage:
+#   ./install.sh             Build only (binary at ./build/calc)
+#   ./install.sh --install   Build and install to $PREFIX/bin/calc
+#   ./install.sh --test      Build and run the unit tests
+#   ./install.sh --clean     Remove the build directory first
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+PREFIX="${PREFIX:-/usr/local}"
+CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
+DOCTEST_VERSION="v2.4.11"
+
+info()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn()  { printf '\033[1;33m!!\033[0m %s\n' "$*"; }
+die()   { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# --- Parse flags --------------------------------------------------------
+DO_INSTALL=0
+DO_TEST=0
+DO_CLEAN=0
+for arg in "$@"; do
+    case "$arg" in
+        --install|-i) DO_INSTALL=1 ;;
+        --test|-t)    DO_TEST=1 ;;
+        --clean|-c)   DO_CLEAN=1 ;;
+        --help|-h)
+            sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) die "unknown option: $arg (try --help)" ;;
+    esac
+done
+
+# --- Dependencies -------------------------------------------------------
+info "Checking build dependencies"
+missing=()
+
+have git || missing+=(git)
+have cmake || missing+=(cmake)
+
+if ! have clang++ && ! have g++ && ! have c++; then
+    missing+=(clang)
+fi
+
+if [ ${#missing[@]} -gt 0 ]; then
+    if have pkg; then
+        info "Installing: ${missing[*]}"
+        pkg install -y "${missing[@]}"
+    elif have apt; then
+        info "Installing: ${missing[*]}"
+        sudo apt-get update && sudo apt-get install -y "${missing[@]}"
+    else
+        die "missing required tools: ${missing[*]} (please install them manually)"
+    fi
+fi
+
+# --- Sources & vendored header -----------------------------------------
+if [ -d .git ]; then
+    info "Fetching git submodules"
+    git submodule update --init --recursive
+fi
+
+if [ ! -f deps/doctest/doctest.h ]; then
+    info "Downloading doctest header ($DOCTEST_VERSION)"
+    mkdir -p deps/doctest
+    if have curl; then
+        curl -fsSL "https://raw.githubusercontent.com/doctest/doctest/${DOCTEST_VERSION}/doctest/doctest.h" \
+            -o deps/doctest/doctest.h
+    elif have wget; then
+        wget -qO deps/doctest/doctest.h \
+            "https://raw.githubusercontent.com/doctest/doctest/${DOCTEST_VERSION}/doctest/doctest.h"
+    else
+        die "need curl or wget to download doctest"
+    fi
+fi
+
+# --- Configure & build --------------------------------------------------
+if [ "$DO_CLEAN" -eq 1 ]; then
+    info "Cleaning build directory"
+    rm -rf build
+fi
+
+info "Configuring (CMAKE_BUILD_TYPE=$CMAKE_BUILD_TYPE)"
+cmake -B build -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE"
+
+JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+info "Building with $JOBS job(s)"
+cmake --build build -j"$JOBS"
+
+# --- Optional test ------------------------------------------------------
+if [ "$DO_TEST" -eq 1 ]; then
+    info "Running tests"
+    ctest --test-dir build --output-on-failure
+fi
+
+# --- Optional install ---------------------------------------------------
+if [ "$DO_INSTALL" -eq 1 ]; then
+    info "Installing to $PREFIX/bin/calc"
+    mkdir -p "$PREFIX/bin"
+    cp build/calc "$PREFIX/bin/calc"
+    chmod +x "$PREFIX/bin/calc"
+    info "Installed: $PREFIX/bin/calc"
+else
+    info "Build complete: $SCRIPT_DIR/build/calc"
+    info "Run it with: ./build/calc"
+fi
