@@ -26,6 +26,10 @@ public:
     // Returns the result, or std::nullopt on a parse/eval error.
     std::optional<double> evaluate(const std::string& expr);
 
+    // Human-readable diagnostic for the most recent failed evaluate().
+    // Empty after a successful evaluation or before the first call.
+    const std::string& last_error() const;
+
     // Currently stored variables (name -> value), for display.
     const std::map<std::string, double>& variables() const;
 

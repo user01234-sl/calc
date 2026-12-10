@@ -10,6 +10,7 @@ namespace calc {
 struct Engine::Impl {
     std::map<std::string, double> vars;  // stable storage (map refs survive inserts)
     double ans = 0.0;                    // last successful result (variable "ans")
+    std::string last_error;              // diagnostic for the last failed evaluate()
     exprtk::symbol_table<double> symbols;
 
     Impl() {
@@ -24,6 +25,10 @@ Engine::~Engine() = default;
 
 const std::map<std::string, double>& Engine::variables() const {
     return impl_->vars;
+}
+
+const std::string& Engine::last_error() const {
+    return impl_->last_error;
 }
 
 void Engine::clear() {
@@ -168,10 +173,25 @@ void register_unknown_variables(const std::string& expr,
     }
 }
 
+// exprtk diagnostics look like "ERR239 - Undefined symbol: 'x'". The numeric
+// code means nothing to users, so keep only the description.
+std::string strip_error_code(const std::string& diagnostic) {
+    if (diagnostic.rfind("ERR", 0) == 0) {
+        const std::size_t sep = diagnostic.find(" - ");
+        if (sep != std::string::npos) {
+            return diagnostic.substr(sep + 3);
+        }
+    }
+    return diagnostic;
+}
+
 } // namespace
 
 std::optional<double> Engine::evaluate(const std::string& expr) {
+    impl_->last_error.clear();
+
     if (expr.empty()) {
+        impl_->last_error = "empty expression";
         return std::nullopt;
     }
 
@@ -183,6 +203,16 @@ std::optional<double> Engine::evaluate(const std::string& expr) {
 
     exprtk::parser<double> parser;
     if (!parser.compile(src, expression)) {
+        if (parser.error_count() > 0) {
+            const auto error = parser.get_error(0);
+            impl_->last_error = strip_error_code(error.diagnostic);
+            if (error.token.position < src.size()) {
+                impl_->last_error += " (column " +
+                                     std::to_string(error.token.position + 1) + ")";
+            }
+        } else {
+            impl_->last_error = "invalid expression";
+        }
         return std::nullopt;
     }
     const double result = expression.value();

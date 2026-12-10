@@ -36,6 +36,8 @@ a recallable command history, and a few `:` commands — all live in the termina
 - **Constants**: `pi`, `e` (and exprtk's `epsilon`, `inf`)
 - **`ans`**: the previous result (`ans * 2`)
 - **History**: browse past inputs with `↑` / `↓`
+- **Inline editing**: move with `←` / `→`, `Home` / `End`, `Delete`; cut with `Ctrl+U` / `Ctrl+K` / `Ctrl+W`
+- **Specific errors**: parse failures report the problem and column instead of a generic message
 - **Commands**: `:help`, `:vars`, `:del <name>`, `:clear`, `:quit`
 - **Live variables panel** and colored results/errors
 - **Unit tests** with [doctest](https://github.com/doctest/doctest)
@@ -108,7 +110,12 @@ Type an expression and press **Enter**.
 |-------------|---------------------------|
 | `Enter`     | Evaluate / run command    |
 | `↑` / `↓`   | Browse history            |
-| `Backspace` | Delete a character        |
+| `←` / `→`   | Move the cursor           |
+| `Home`/`End` | Jump to start/end (`Ctrl+A` / `Ctrl+E`) |
+| `Backspace` | Delete before the cursor  |
+| `Delete`    | Delete under the cursor   |
+| `Ctrl+U` / `Ctrl+K` | Delete to start / end of line |
+| `Ctrl+W`    | Delete the previous word  |
 | `Esc`       | Quit                      |
 
 ### Commands
@@ -131,7 +138,9 @@ ctest --test-dir build --output-on-failure
 
 The suite (`tests/test_calc.cpp`) covers arithmetic and precedence, assignment
 and compound assignment, constants, scientific notation, comparison operators,
-multi-statement input, `ans`, `remove_variable`, `clear`, and error handling.
+multi-statement input, `ans`, `remove_variable`, `clear`, error handling, and
+error diagnostics. `tests/test_line_editor.cpp` covers cursor movement, deletion,
+and word/line kills.
 
 ## Project layout
 
@@ -141,6 +150,7 @@ calc/
 ├── install.sh            # dependency check, build, optional install/test
 ├── main.cpp              # FTXUI terminal interface
 ├── include/calc.hpp      # Engine interface (pimpl)
+├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
 ├── tests/test_calc.cpp   # doctest unit tests
 └── deps/

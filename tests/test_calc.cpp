@@ -132,3 +132,19 @@ TEST_CASE("clear removes variables but keeps constants and ans") {
     CHECK(ok(e, "e") == doctest::Approx(2.71828182845905));
     CHECK(ok(e, "2 * 3") == doctest::Approx(6));
 }
+
+TEST_CASE("last_error reports parse failures and is cleared by success") {
+    calc::Engine e;
+    CHECK(e.last_error().empty());
+
+    CHECK_FALSE(e.evaluate("2 +").has_value());
+    CHECK_FALSE(e.last_error().empty());
+    // The internal exprtk error code (e.g. "ERR247") is stripped for display.
+    CHECK(e.last_error().rfind("ERR", 0) != 0);
+
+    CHECK(ok(e, "1 + 1") == doctest::Approx(2));
+    CHECK(e.last_error().empty());
+
+    CHECK_FALSE(e.evaluate("").has_value());
+    CHECK_FALSE(e.last_error().empty());
+}

@@ -1,4 +1,5 @@
 #include "calc.hpp"
+#include "line_editor.hpp"
 
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/screen_interactive.hpp"
@@ -32,7 +33,7 @@ int main() {
 
     calc::Engine engine;
 
-    std::string input;
+    calc::LineEditor input;
     std::string status = "Type an expression to begin.";
     bool has_result = false;
     bool last_was_error = false;
@@ -80,17 +81,29 @@ int main() {
             }
         }
 
-        // Input line.
+        // Input line, with a block cursor so mid-line editing is visible.
         content.push_back(separator());
-        content.push_back(hbox({
-            text(" > ") | bold | color(Color::Cyan),
-            text(input),
-        }));
+        const std::string& line = input.text();
+        const std::size_t pos = input.cursor();
+        Elements input_parts;
+        input_parts.push_back(text(" > ") | bold | color(Color::Cyan));
+        if (pos > 0) {
+            input_parts.push_back(text(line.substr(0, pos)));
+        }
+        if (pos < line.size()) {
+            input_parts.push_back(text(std::string(1, line[pos])) | inverted);
+            if (pos + 1 < line.size()) {
+                input_parts.push_back(text(line.substr(pos + 1)));
+            }
+        } else {
+            input_parts.push_back(text(" ") | inverted);
+        }
+        content.push_back(hbox(std::move(input_parts)));
 
         // Footer help.
         content.push_back(separator());
         content.push_back(
-            text(" Enter: evaluate    Up/Down: history    :help commands    Esc: quit ") |
+            text(" Enter: evaluate   Up/Down: history   Left/Right: edit   :help   Esc: quit ") |
             color(Color::GrayDark) | hcenter);
 
         return vbox(std::move(content)) | border | flex;
@@ -159,7 +172,7 @@ int main() {
         if (e == Event::ArrowUp) {
             if (!history.empty() && history_pos > 0) {
                 --history_pos;
-                input = history[history_pos].expr;
+                input.set(history[history_pos].expr);
             }
             return true;
         }
@@ -168,40 +181,86 @@ int main() {
         if (e == Event::ArrowDown) {
             if (history_pos < history.size()) {
                 ++history_pos;
-                input = (history_pos == history.size()) ? "" : history[history_pos].expr;
+                if (history_pos == history.size()) {
+                    input.clear();
+                } else {
+                    input.set(history[history_pos].expr);
+                }
             }
+            return true;
+        }
+
+        // --- Line editing -----------------------------------------------
+        if (e == Event::ArrowLeft) {
+            input.left();
+            return true;
+        }
+
+        if (e == Event::ArrowRight) {
+            input.right();
+            return true;
+        }
+
+        if (e == Event::Home || e == Event::CtrlA) {
+            input.home();
+            return true;
+        }
+
+        if (e == Event::End || e == Event::CtrlE) {
+            input.end();
+            return true;
+        }
+
+        if (e == Event::Delete) {
+            input.del();
+            return true;
+        }
+
+        if (e == Event::CtrlU) {
+            input.kill_to_start();
+            return true;
+        }
+
+        if (e == Event::CtrlK) {
+            input.kill_to_end();
+            return true;
+        }
+
+        if (e == Event::CtrlW) {
+            input.delete_word();
             return true;
         }
 
         if (e == Event::Return) {
             if (!input.empty()) {
-                if (input[0] == ':') {
-                    handle_command(input);
+                const std::string line = input.text();
+                if (line[0] == ':') {
+                    handle_command(line);
                 } else {
                     std::string result_str = "error";
-                    if (auto result = engine.evaluate(input)) {
+                    if (auto result = engine.evaluate(line)) {
                         result_str = format_double(*result);
                         status = "= " + result_str;
                         last_was_error = false;
                     } else {
-                        status = "Error: invalid expression";
+                        status = "Error: " + engine.last_error();
                         last_was_error = true;
                     }
                     has_result = true;
-                    push_history(input, result_str);
+                    push_history(line, result_str);
                 }
                 input.clear();
             }
             return true;
         }
 
-        if (e == Event::Backspace && !input.empty()) {
-            input.pop_back();
+        if (e == Event::Backspace) {
+            input.backspace();
             return true;
         }
 
         if (e.is_character()) {
-            input += e.character();
+            input.insert(e.character());
             return true;
         }
 
