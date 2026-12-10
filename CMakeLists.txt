@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(calc LANGUAGES CXX)
+project(calc VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,6 +21,7 @@ target_include_directories(calc_core PRIVATE deps/exprtk)
 # --- Interactive TUI app ---
 # Named "calc-tui", not "calc", so it never shadows the Termux `calc` package.
 add_executable(calc-tui main.cpp)
+target_compile_definitions(calc-tui PRIVATE CALC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(calc-tui PRIVATE
     calc_core
     ftxui::screen
@@ -34,7 +35,7 @@ target_link_libraries(calc-tui PRIVATE Threads::Threads)
 option(CALC_BUILD_TESTS "Build the unit tests" ON)
 if(CALC_BUILD_TESTS)
     enable_testing()
-    add_executable(calc_tests tests/test_calc.cpp tests/test_line_editor.cpp)
+    add_executable(calc_tests tests/test_calc.cpp tests/test_line_editor.cpp tests/test_cli.cpp)
     target_include_directories(calc_tests PRIVATE deps/doctest)
     target_link_libraries(calc_tests PRIVATE calc_core)
     add_test(NAME calc_tests COMMAND calc_tests)

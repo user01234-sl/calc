@@ -39,6 +39,7 @@ a recallable command history, and a few `:` commands — all live in the termina
 - **Inline editing**: move with `←` / `→`, `Home` / `End`, `Delete`; cut with `Ctrl+U` / `Ctrl+K` / `Ctrl+W`
 - **Specific errors**: parse failures report the problem and column instead of a generic message
 - **Commands**: `:help`, `:vars`, `:del <name>`, `:clear`, `:quit`
+- **Batch mode**: `calc-tui "pi * 2"` prints a result and exits, for scripts
 - **Live variables panel** and colored results/errors
 - **Unit tests** with [doctest](https://github.com/doctest/doctest)
 
@@ -92,7 +93,8 @@ cmake --build build -j
 
 ## Usage
 
-Type an expression and press **Enter**.
+Run `calc-tui` with no arguments to start the interactive UI. Type an
+expression and press **Enter**.
 
 | Input            | Result                          |
 |------------------|---------------------------------|
@@ -103,6 +105,33 @@ Type an expression and press **Enter**.
 | `pi * r^2`       | circle area (with `r` defined)  |
 | `ans + 1`        | last result plus one            |
 | `1e3 + 1`        | `1001` (scientific notation)    |
+
+### Batch mode
+
+Pass an expression (or use `-e`) to evaluate once and exit — handy in scripts:
+
+```bash
+calc-tui "pi * 2"            # 6.283185307
+calc-tui 1 + 2               # 3 (arguments are joined)
+calc-tui -e "x = 5; x * 2"   # 10
+```
+
+Results go to stdout, errors to stderr:
+
+```bash
+calc-tui "2 +" ; echo "exit=$?"
+# calc-tui: Premature end of expression[1]
+# exit=1
+```
+
+| Exit code | Meaning                       |
+|-----------|-------------------------------|
+| `0`       | Success                       |
+| `1`       | Expression failed to evaluate |
+| `2`       | Invalid command-line usage    |
+
+`calc-tui --help` lists the options; use `--` before expressions that start
+with `-`, e.g. `calc-tui -- -3 + 1`.
 
 ### Keyboard
 
@@ -140,7 +169,8 @@ The suite (`tests/test_calc.cpp`) covers arithmetic and precedence, assignment
 and compound assignment, constants, scientific notation, comparison operators,
 multi-statement input, `ans`, `remove_variable`, `clear`, error handling, and
 error diagnostics. `tests/test_line_editor.cpp` covers cursor movement, deletion,
-and word/line kills.
+and word/line kills, and `tests/test_cli.cpp` covers argument parsing and
+batch-mode edge cases.
 
 ## Project layout
 
@@ -150,6 +180,7 @@ calc/
 ├── install.sh            # dependency check, build, optional install/test
 ├── main.cpp              # FTXUI terminal interface
 ├── include/calc.hpp      # Engine interface (pimpl)
+├── include/cli.hpp       # Argument parsing (unit-tested)
 ├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
 ├── tests/test_calc.cpp   # doctest unit tests

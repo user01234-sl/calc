@@ -106,8 +106,14 @@ fi
 if [ "$DO_INSTALL" -eq 1 ]; then
     info "Installing to $INSTALL_DIR/calc-tui"
     mkdir -p "$INSTALL_DIR"
-    cp build/calc-tui "$INSTALL_DIR/calc-tui"
-    chmod +x "$INSTALL_DIR/calc-tui"
+    # Copy next to the target, then rename it into place. Overwriting a binary
+    # that is currently running fails with "Text file busy"; rename() does not.
+    tmp="$INSTALL_DIR/.calc-tui.tmp.$$"
+    trap 'rm -f "$tmp"' EXIT
+    cp build/calc-tui "$tmp"
+    chmod +x "$tmp"
+    mv -f "$tmp" "$INSTALL_DIR/calc-tui"
+    trap - EXIT
     info "Installed: $INSTALL_DIR/calc-tui"
     case ":$PATH:" in
         *":$INSTALL_DIR:"*) ;;

@@ -1,4 +1,5 @@
 #include "calc.hpp"
+#include "cli.hpp"
 #include "line_editor.hpp"
 
 #include "ftxui/component/component.hpp"
@@ -6,9 +7,14 @@
 #include "ftxui/dom/elements.hpp"
 #include "ftxui/screen/screen.hpp"
 
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#ifndef CALC_VERSION
+#define CALC_VERSION "0.0.0"
+#endif
 
 using namespace ftxui;
 
@@ -21,6 +27,26 @@ std::string format_double(double v) {
     return os.str();
 }
 
+std::string program_name(const char* argv0) {
+    const std::string path = (argv0 != nullptr) ? argv0 : "calc-tui";
+    const std::size_t slash = path.find_last_of('/');
+    const std::string name =
+        (slash == std::string::npos) ? path : path.substr(slash + 1);
+    return name.empty() ? "calc-tui" : name;
+}
+
+// Batch mode: print the result and exit (0 ok, 1 evaluation error).
+int run_batch(const std::string& expression) {
+    calc::Engine engine;
+    const auto result = engine.evaluate(expression);
+    if (!result) {
+        std::cerr << "calc-tui: " << engine.last_error() << "\n";
+        return 1;
+    }
+    std::cout << format_double(*result) << "\n";
+    return 0;
+}
+
 struct HistoryEntry {
     std::string expr;
     std::string result;
@@ -28,7 +54,32 @@ struct HistoryEntry {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i) {
+        args.emplace_back(argv[i]);
+    }
+
+    const std::string program = program_name(argc > 0 ? argv[0] : nullptr);
+    const calc::CliOptions options = calc::parse_cli(args);
+
+    if (options.show_help) {
+        std::cout << calc::usage(program);
+        return 0;
+    }
+    if (options.show_version) {
+        std::cout << program << " " << CALC_VERSION << "\n";
+        return 0;
+    }
+    if (!options.error.empty()) {
+        std::cerr << program << ": " << options.error << "\n\n"
+                  << calc::usage(program);
+        return 2;
+    }
+    if (options.mode == calc::CliOptions::Mode::Evaluate) {
+        return run_batch(options.expression);
+    }
+
     auto screen = ScreenInteractive::TerminalOutput();
 
     calc::Engine engine;
