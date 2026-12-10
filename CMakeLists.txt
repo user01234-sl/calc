@@ -1,11 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
-project(calc VERSION 0.2.0 LANGUAGES CXX)
+project(calc VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Version reported by `calc-tui --version`; release CI overrides this with the tag.
-set(CALC_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string reported by --version")
+# Version reported by `calc-tui --version`. Defaults to PROJECT_VERSION;
+# release CI overrides it with -DCALC_VERSION_OVERRIDE=<tag>. FORCE matters:
+# a plain CACHE default sticks at whatever version the build directory was
+# first configured with, so --version would never change on rebuilds.
+set(CALC_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string reported by --version" FORCE)
+if(DEFINED CALC_VERSION_OVERRIDE)
+    set(CALC_VERSION "${CALC_VERSION_OVERRIDE}")
+endif()
 
 add_compile_options(-Wall -Wextra -Wpedantic)
 

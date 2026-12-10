@@ -38,7 +38,7 @@ jobs:
         run: >
           cmake -B build
           -DCMAKE_BUILD_TYPE=Release
-          -DCALC_VERSION="${{ steps.version.outputs.value }}"
+          -DCALC_VERSION_OVERRIDE="${{ steps.version.outputs.value }}"
 
       - name: Build
         run: cmake --build build -j"$(nproc)"
