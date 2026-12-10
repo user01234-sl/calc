@@ -4,6 +4,9 @@ project(calc VERSION 0.2.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Version reported by `calc-tui --version`; release CI overrides this with the tag.
+set(CALC_VERSION "${PROJECT_VERSION}" CACHE STRING "Version string reported by --version")
+
 add_compile_options(-Wall -Wextra -Wpedantic)
 
 # --- Build ftxui from source (it has compiled libraries, not header-only) ---
@@ -21,7 +24,7 @@ target_include_directories(calc_core PRIVATE deps/exprtk)
 # --- Interactive TUI app ---
 # Named "calc-tui", not "calc", so it never shadows the Termux `calc` package.
 add_executable(calc-tui main.cpp)
-target_compile_definitions(calc-tui PRIVATE CALC_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(calc-tui PRIVATE CALC_VERSION="${CALC_VERSION}")
 target_link_libraries(calc-tui PRIVATE
     calc_core
     ftxui::screen

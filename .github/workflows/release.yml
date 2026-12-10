@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version string embedded in the binary
+        required: false
+        default: dev
+
+permissions:
+  contents: write
+
+jobs:
+  linux-aarch64:
+    name: Linux aarch64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            value="${{ inputs.version }}"
+          else
+            value="${GITHUB_REF_NAME#v}"
+          fi
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      - name: Configure
+        run: >
+          cmake -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DCALC_VERSION="${{ steps.version.outputs.value }}"
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.value }}"
+          mkdir -p dist
+          strip --strip-all build/calc-tui -o dist/calc-tui
+          cp LICENSE README.md dist/
+          tar -C dist -czf "calc-tui-${version}-linux-aarch64.tar.gz" \
+            calc-tui LICENSE README.md
+          file dist/calc-tui
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: calc-tui-linux-aarch64
+          path: dist/*.tar.gz
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.tar.gz
+          generate_release_notes: true

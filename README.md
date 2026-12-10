@@ -53,6 +53,22 @@ Everything is fetched/built automatically by the install script.
 
 ## Platform support
 
+| Platform | How to get it |
+|----------|---------------|
+| Termux / Android aarch64 | build from source (`./install.sh`) — runs `calc-tui` |
+| Linux aarch64 (glibc ≥ 2.39) | download `calc-tui-<version>-linux-aarch64.tar.gz` from [Releases](https://github.com/user01234-sl/calc/releases) |
+| Anything else | build from source |
+
+The Android and Linux builds are **not interchangeable**: the Termux binary uses
+Android's `/system/bin/linker64` (Bionic), while the released Linux binary uses
+`/lib/ld-linux-aarch64.so.1` (glibc). The Linux binary does not run inside
+Termux, and the Termux binary does not run on a normal Linux system.
+
+Linux binaries are built in CI on the `ubuntu-24.04-arm` runner whenever a `v*`
+tag is pushed, so their minimum glibc is the runner's (2.39 for Ubuntu 24.04).
+
+## Platform support
+
 The prebuilt binary is built inside Termux and runs on **Android aarch64(arm64-v8a) only**. It links Android's Bionic libc (`/system/bin/linker64`), so it does not run on x86_64 devices/emulators, 32-bit ARM, or regular aarch64 Linux distributions.
 
 On any other platform, build from source:
@@ -193,6 +209,7 @@ calc/
 ├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
 ├── tests/test_calc.cpp   # doctest unit tests
+├── .github/workflows/release.yml  # Linux aarch64 release build
 └── deps/
     ├── ftxui/            # TUI library (git submodule, compiled)
     ├── exprtk/           # math expression parser (git submodule, header-only)
@@ -209,6 +226,16 @@ calc/
   added.
 - **Undefined variables are errors:** only assignment targets are created
   automatically, so a typo surfaces as an error instead of silently becoming `0`.
+
+## Releasing
+
+Push a `v*` tag and CI builds, tests, and attaches the Linux aarch64 tarball to
+the GitHub release:
+
+```bash
+git tag v0.2.1
+git push origin v0.2.1
+```
 
 ## License
 
