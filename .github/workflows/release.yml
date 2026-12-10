@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Check out (with submodules)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -53,12 +53,13 @@ jobs:
           mkdir -p dist
           strip --strip-all build/calc-tui -o dist/calc-tui
           cp LICENSE README.md dist/
-          tar -C dist -czf "calc-tui-${version}-linux-aarch64.tar.gz" \
+          tar -C dist -czf "dist/calc-tui-${version}-linux-aarch64.tar.gz" \
             calc-tui LICENSE README.md
+          ls -l dist
           file dist/calc-tui
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: calc-tui-linux-aarch64
           path: dist/*.tar.gz
