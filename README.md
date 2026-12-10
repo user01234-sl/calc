@@ -39,8 +39,11 @@ a recallable command history, and a few `:` commands — all live in the termina
 - **History**: browse past inputs with `↑` / `↓`
 - **Inline editing**: move with `←` / `→`, `Home` / `End`, `Delete`; cut with `Ctrl+U` / `Ctrl+K` / `Ctrl+W`
 - **Specific errors**: parse failures report the problem and column instead of a generic message
-- **Commands**: `:help`, `:vars`, `:del <name>`, `:clear`, `:quit`
-- **Batch mode**: `calc-tui "pi * 2"` prints a result and exits, for scripts
+- **Commands**: `:help [command]`, `:vars`, `:del <name>…`, `:clear [vars|history|all]`,
+  `:clearhistory`, `:history`, `:state`, `:ans`, `:quit` (aliases, case-insensitive,
+  typo suggestions)
+- **Batch mode**: `calc-tui "pi * 2"` prints a result and exits, for scripts; pipe
+  expressions on stdin, choose precision with `-p`, and skip saved state with `--no-state`
 - **Live variables panel** and colored results/errors
 - **Unit tests** with [doctest](https://github.com/doctest/doctest)
 
@@ -104,9 +107,9 @@ pkg install clang cmake git
 # If you cloned without --recurse-submodules:
 git submodule update --init --recursive
 
-# Build
+# Build (keep parallelism modest on phones/low-power machines)
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build -j2
 
 # Run
 ./build/calc-tui
@@ -132,13 +135,28 @@ expression and press **Enter**.
 
 ### Batch mode
 
-Pass an expression (or use `-e`) to evaluate once and exit — handy in scripts:
+Pass an expression (or use `-e` / `--eval=`) to evaluate once and exit — handy in scripts:
 
 ```bash
 calc-tui "pi * 2"            # 6.283185307
 calc-tui 1 + 2               # 3 (arguments are joined)
 calc-tui -e "x = 5; x * 2"   # 10
+calc-tui -p 3 "pi * 2"       # 6.28 (precision: 1-17 significant digits)
+calc-tui --no-state "x * 2"  # ignore saved variables/ans for this run
 ```
+
+Or feed expressions on stdin, one per line — variables persist across lines,
+blank lines and `#` comments are skipped, and a failing line is reported
+(with its line number) without stopping the rest:
+
+```bash
+printf 'x = 5\nx * 2\n' | calc-tui --stdin   # 5, then 10
+printf 'x = 5\nx * 2\n' | calc-tui           # piped stdin works without --stdin too
+calc-tui - < expressions.txt                 # "-" also means stdin
+```
+
+Batch and stdin modes *read* the saved session (unless `--no-state` or
+`CALC_TUI_STATE=off`) but never modify the state file.
 
 Results go to stdout, errors to stderr:
 
@@ -151,11 +169,11 @@ calc-tui "2 +" ; echo "exit=$?"
 | Exit code | Meaning                       |
 |-----------|-------------------------------|
 | `0`       | Success                       |
-| `1`       | Expression failed to evaluate |
+| `1`       | Expression failed to evaluate (in stdin mode: any line failed) |
 | `2`       | Invalid command-line usage    |
 
-`calc-tui --help` lists the options; use `--` before expressions that start
-with `-`, e.g. `calc-tui -- -3 + 1`.
+`calc-tui --help` lists all modes and options; use `--` before expressions
+that start with `-`, e.g. `calc-tui -- -3 + 1`.
 
 ### Keyboard
 
@@ -173,13 +191,21 @@ with `-`, e.g. `calc-tui -- -3 + 1`.
 
 ### Commands
 
+Commands are case-insensitive, have aliases, and mistypes get a
+"Did you mean …?" suggestion. `:help <command>` explains any command in detail.
+
 | Command        | Effect                                          |
 |----------------|-------------------------------------------------|
-| `:help`        | List commands (also `:h`, `:?`)                 |
+| `:help`        | List commands (also `:h`, `:?`; `:help del` for details) |
 | `:vars`        | Print all variables and their values            |
-| `:del <name>`  | Delete a variable                               |
+| `:del <name>…` | Delete one or more variables (built-ins are refused) |
 | `:clear`       | Remove all variables (keeps `pi`, `e`, `ans`)   |
-| `:quit`        | Exit (also `:q`, `:exit`)                       |
+| `:clear history` / `:clear all` | Also remove saved input history |
+| `:clearhistory` | Remove input history only (alias: `:history clear`) |
+| `:history`     | Show how many history entries recall holds      |
+| `:state`       | Show the state file path and variable/history/`ans` counts |
+| `:ans`         | Show the last result                            |
+| `:quit`        | Exit (also `:q`, `:exit`; `Esc` also exits)     |
 
 ## Session persistence
 
@@ -193,10 +219,11 @@ line, and restores them on the next launch — so `↑` recall and variables lik
 
 Writes are atomic (temp file + rename) and best-effort: a failed write never
 disturbs the UI, and a missing/corrupt file simply starts fresh. `:clear`
-removes the saved variables too; delete the file (or use `off`) to also drop
-saved history. Batch mode *reads* saved variables/`ans` — so
-`calc-tui "x * 2"` sees `x` from your interactive sessions — but never
-modifies the file.
+removes the saved variables too, `:clearhistory` (or `:clear history` /
+`:clear all`) drops saved history, and `:state` shows where everything lives.
+Batch and stdin modes *read* saved variables/`ans` — so `calc-tui "x * 2"`
+sees `x` from your interactive sessions — but never modify the file; pass
+`--no-state` to skip the saved session for a single run.
 
 ## Testing
 
@@ -211,10 +238,12 @@ and compound assignment, constants, scientific notation, comparison operators,
 multi-statement input, `ans`, `remove_variable`, `clear`, error handling, and
 error diagnostics. `tests/test_line_editor.cpp` covers cursor movement, deletion,
 and word/line kills, `tests/test_cli.cpp` covers argument parsing and
-batch-mode edge cases, and `tests/test_session.cpp` covers session
+batch-mode edge cases (stdin mode, precision forms/validation, `--eval=`,
+`--no-state`), and `tests/test_session.cpp` covers session
 serialize/parse round-trips (exact double precision, escaped tabs,
 malformed-line recovery), history capping/deduplication, and atomic
-save/load.
+save/load. `tests/test_commands.cpp` covers command parsing, aliases,
+typo suggestions, and help text.
 
 ## Project layout
 
@@ -227,8 +256,9 @@ calc/
 ├── include/cli.hpp       # Argument parsing (unit-tested)
 ├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
 ├── include/session.hpp      # Persisted variables/ans/history (unit-tested)
+├── include/commands.hpp     # ":" commands, aliases, help text (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
-├── tests/test_calc.cpp   # doctest unit tests
+├── tests/test_*.cpp      # doctest unit tests (engine, editor, CLI, session, commands)
 ├── .github/workflows/release.yml  # Linux aarch64 release build
 └── deps/
     ├── ftxui/            # TUI library (git submodule, compiled)
