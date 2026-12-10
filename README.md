@@ -51,6 +51,15 @@ a recallable command history, and a few `:` commands — all live in the termina
 
 Everything is fetched/built automatically by the install script.
 
+## Platform support
+
+The prebuilt binary is built inside Termux and runs on **Android aarch64(arm64-v8a) only**. It links Android's Bionic libc (`/system/bin/linker64`), so it does not run on x86_64 devices/emulators, 32-bit ARM, or regular aarch64 Linux distributions.
+
+On any other platform, build from source:
+```bash
+./install.sh
+```
+
 ## Install & build
 
 ### Quick start (Termux / Linux)
