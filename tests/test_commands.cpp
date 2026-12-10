@@ -33,6 +33,8 @@ TEST_CASE("command aliases resolve to canonical names") {
           std::optional<std::string>("clear"));
     CHECK(calc::canonical_command("session") ==
           std::optional<std::string>("state"));
+    CHECK(calc::canonical_command("copy") ==
+          std::optional<std::string>("copy"));
     CHECK(calc::canonical_command("q") == std::optional<std::string>("quit"));
     CHECK(calc::canonical_command("exit") ==
           std::optional<std::string>("quit"));
@@ -82,6 +84,10 @@ TEST_CASE("per-command help accepts aliases and rejects unknown topics") {
     REQUIRE(clear.has_value());
     CHECK(clear->find("history") != std::string::npos);
     CHECK(clear->find("all") != std::string::npos);
+
+    const auto copy = calc::command_help_for("copy");
+    REQUIRE(copy.has_value());
+    CHECK(copy->find("clipboard") != std::string::npos);
 
     CHECK_FALSE(calc::command_help_for("bogus").has_value());
 }

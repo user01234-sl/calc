@@ -99,6 +99,39 @@ TEST_CASE("delete_word removes the previous word") {
     CHECK_FALSE(e.delete_word());
 }
 
+TEST_CASE("kills save text that Ctrl+Y yank restores") {
+    LineEditor e;
+    CHECK_FALSE(e.yank());  // nothing killed yet
+
+    // Ctrl+K saves the tail; yank puts it back at the cursor.
+    e.set("abc + def");
+    e.home();
+    e.right();
+    e.right();  // cursor after "ab"
+    REQUIRE(e.kill_to_start());  // kills "ab"
+    e.end();
+    REQUIRE(e.yank());
+    CHECK(e.text() == "c + defab");
+    CHECK(e.cursor() == e.text().size());
+
+    // Ctrl+W saves the word; a failed kill does not replace the buffer.
+    e.set("12 + 34");
+    REQUIRE(e.delete_word());  // kills "34"
+    CHECK_FALSE(e.kill_to_end());  // at end: no-op, buffer kept
+    REQUIRE(e.yank());
+    CHECK(e.text() == "12 + 34");
+
+    // The buffer survives clear() (paste onto a fresh line), and plain
+    // backspace does not overwrite it.
+    e.clear();
+    REQUIRE(e.yank());
+    CHECK(e.text() == "34");
+    CHECK(e.backspace());  // deletes "4", buffer still holds "34"
+    e.clear();
+    REQUIRE(e.yank());
+    CHECK(e.text() == "34");
+}
+
 TEST_CASE("set places the cursor at the end and clear resets") {
     LineEditor e;
     e.set("x = 7");

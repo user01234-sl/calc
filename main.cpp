@@ -1,5 +1,6 @@
 #include "calc.hpp"
 #include "cli.hpp"
+#include "clipboard.hpp"
 #include "commands.hpp"
 #include "line_editor.hpp"
 #include "session.hpp"
@@ -469,6 +470,19 @@ int main(int argc, char** argv) {
             } else {
                 status = "= " + format_double(engine.ans(), options.precision);
             }
+        } else if (*parsed.canonical == "copy") {
+            if (!args.empty()) {
+                usage_error(":copy");
+            } else {
+                const std::string text =
+                    format_double(engine.ans(), options.precision);
+                const calc::CopyResult method =
+                    calc::copy_to_clipboard(text, std::cout);
+                status = (method == calc::CopyResult::ExternalTool)
+                             ? "Copied " + text + " to the clipboard."
+                             : "Sent " + text +
+                                   " to the terminal clipboard (OSC 52).";
+            }
         } else if (*parsed.canonical == "quit") {
             if (!args.empty()) {
                 usage_error(":quit");
@@ -556,6 +570,11 @@ int main(int argc, char** argv) {
 
         if (e == Event::CtrlW) {
             input.delete_word();
+            return true;
+        }
+
+        if (e == Event::CtrlY) {
+            input.yank();
             return true;
         }
 

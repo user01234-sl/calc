@@ -69,26 +69,41 @@ public:
     void home() { cursor_ = 0; }
     void end() { cursor_ = text_.size(); }
 
-    // Ctrl-U: delete from the start of the line to the cursor.
+    // Ctrl-U: delete from the start of the line to the cursor. The deleted
+    // text is saved for yank() (Ctrl-Y), like readline's kill ring.
     bool kill_to_start() {
         if (cursor_ == 0) {
             return false;
         }
+        yank_buffer_ = text_.substr(0, cursor_);
         text_.erase(0, cursor_);
         cursor_ = 0;
         return true;
     }
 
-    // Ctrl-K: delete from the cursor to the end of the line.
+    // Ctrl-K: delete from the cursor to the end of the line (saved for Ctrl-Y).
     bool kill_to_end() {
         if (cursor_ >= text_.size()) {
             return false;
         }
+        yank_buffer_ = text_.substr(cursor_);
         text_.erase(cursor_);
         return true;
     }
 
-    // Ctrl-W: delete the whitespace + word before the cursor.
+    // Ctrl-Y: insert the text saved by the last successful kill
+    // (Ctrl-U/K/W). Single-character deletions do not replace it, and it
+    // survives clear()/set(), so a killed fragment can be pasted onto a
+    // later line. Returns false when nothing was ever killed.
+    bool yank() {
+        if (yank_buffer_.empty()) {
+            return false;
+        }
+        insert(yank_buffer_);
+        return true;
+    }
+
+    // Ctrl-W: delete the whitespace + word before the cursor (saved for Ctrl-Y).
     bool delete_word() {
         if (cursor_ == 0) {
             return false;
@@ -102,6 +117,7 @@ public:
                !std::isspace(static_cast<unsigned char>(text_[start - 1]))) {
             --start;
         }
+        yank_buffer_ = text_.substr(start, cursor_ - start);
         text_.erase(start, cursor_ - start);
         cursor_ = start;
         return true;
@@ -109,6 +125,7 @@ public:
 
 private:
     std::string text_;
+    std::string yank_buffer_;  // last killed text, for Ctrl-Y
     std::size_t cursor_ = 0;
 };
 

@@ -7,6 +7,7 @@
 #   ./install.sh --install   Build and install to ~/.local/bin/calc-tui
 #   ./install.sh --test      Build and run the unit tests
 #   ./install.sh --clean     Remove the build directory first
+#   JOBS=1 ./install.sh      Build single-threaded (default: max 2 jobs)
 #
 set -euo pipefail
 
@@ -89,10 +90,26 @@ if [ "$DO_CLEAN" -eq 1 ]; then
     rm -rf build
 fi
 
+# Build parallelism: default to at most 2 jobs. An unbounded build (all
+# cores at once, e.g. compiling FTXUI from scratch) can freeze low-power
+# machines such as phones. Override with JOBS=N (e.g. JOBS=1 ./install.sh).
+JOBS="${JOBS:-}"
+if [ -z "$JOBS" ]; then
+    JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+    case "$JOBS" in
+        ''|*[!0-9]*) JOBS=2 ;;
+    esac
+    if [ "$JOBS" -gt 2 ]; then
+        JOBS=2
+    fi
+fi
+case "$JOBS" in
+    ''|*[!0-9]*|0) die "JOBS must be a positive integer (got: '$JOBS')" ;;
+esac
+
 info "Configuring (CMAKE_BUILD_TYPE=$CMAKE_BUILD_TYPE)"
 cmake -B build -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE"
 
-JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 info "Building with $JOBS job(s)"
 cmake --build build -j"$JOBS"
 

@@ -37,10 +37,10 @@ a recallable command history, and a few `:` commands — all live in the termina
 - **Constants**: `pi`, `e` (and exprtk's `epsilon`, `inf`)
 - **`ans`**: the previous result (`ans * 2`)
 - **History**: browse past inputs with `↑` / `↓`
-- **Inline editing**: move with `←` / `→`, `Home` / `End`, `Delete`; cut with `Ctrl+U` / `Ctrl+K` / `Ctrl+W`
+- **Inline editing**: move with `←` / `→`, `Home` / `End`, `Delete`; kill text with `Ctrl+U` / `Ctrl+K` / `Ctrl+W` and paste it back with `Ctrl+Y`
 - **Specific errors**: parse failures report the problem and column instead of a generic message
 - **Commands**: `:help [command]`, `:vars`, `:del <name>…`, `:clear [vars|history|all]`,
-  `:clearhistory`, `:history`, `:state`, `:ans`, `:quit` (aliases, case-insensitive,
+  `:clearhistory`, `:history`, `:state`, `:ans`, `:copy`, `:quit` (aliases, case-insensitive,
   typo suggestions)
 - **Batch mode**: `calc-tui "pi * 2"` prints a result and exits, for scripts; pipe
   expressions on stdin, choose precision with `-p`, and skip saved state with `--no-state`
@@ -97,6 +97,8 @@ to use.
 
 `install.sh` checks for `git`, `cmake`, and a compiler, installing them with
 `pkg install -y` (Termux) or `apt` if they're missing, then builds everything.
+Parallelism defaults to at most 2 jobs so a from-scratch build doesn't freeze
+phones; override with `JOBS=1 ./install.sh` (or a higher number on a desktop).
 
 ### Manual build
 
@@ -187,6 +189,7 @@ that start with `-`, e.g. `calc-tui -- -3 + 1`.
 | `Delete`    | Delete under the cursor   |
 | `Ctrl+U` / `Ctrl+K` | Delete to start / end of line |
 | `Ctrl+W`    | Delete the previous word  |
+| `Ctrl+Y`    | Paste text killed by `Ctrl+U`/`Ctrl+K`/`Ctrl+W` |
 | `Esc`       | Quit                      |
 
 ### Commands
@@ -205,6 +208,7 @@ Commands are case-insensitive, have aliases, and mistypes get a
 | `:history`     | Show how many history entries recall holds      |
 | `:state`       | Show the state file path and variable/history/`ans` counts |
 | `:ans`         | Show the last result                            |
+| `:copy`        | Copy the last result to the clipboard (via `termux-clipboard-set`/`pbcopy`/`wl-copy`/`xclip` if present, else terminal OSC 52) |
 | `:quit`        | Exit (also `:q`, `:exit`; `Esc` also exits)     |
 
 ## Session persistence
@@ -237,13 +241,14 @@ The suite (`tests/test_calc.cpp`) covers arithmetic and precedence, assignment
 and compound assignment, constants, scientific notation, comparison operators,
 multi-statement input, `ans`, `remove_variable`, `clear`, error handling, and
 error diagnostics. `tests/test_line_editor.cpp` covers cursor movement, deletion,
-and word/line kills, `tests/test_cli.cpp` covers argument parsing and
+and word/line kills plus the yank buffer, `tests/test_cli.cpp` covers argument parsing and
 batch-mode edge cases (stdin mode, precision forms/validation, `--eval=`,
 `--no-state`), and `tests/test_session.cpp` covers session
 serialize/parse round-trips (exact double precision, escaped tabs,
 malformed-line recovery), history capping/deduplication, and atomic
 save/load. `tests/test_commands.cpp` covers command parsing, aliases,
-typo suggestions, and help text.
+typo suggestions, and help text, and `tests/test_clipboard.cpp` covers
+base64/OSC 52 encoding.
 
 ## Project layout
 
@@ -257,8 +262,9 @@ calc/
 ├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
 ├── include/session.hpp      # Persisted variables/ans/history (unit-tested)
 ├── include/commands.hpp     # ":" commands, aliases, help text (unit-tested)
+├── include/clipboard.hpp    # Clipboard copy: external tools, OSC 52 fallback (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
-├── tests/test_*.cpp      # doctest unit tests (engine, editor, CLI, session, commands)
+├── tests/test_*.cpp      # doctest unit tests (engine, editor, CLI, session, commands, clipboard)
 ├── .github/workflows/release.yml  # Linux aarch64 release build
 └── deps/
     ├── ftxui/            # TUI library (git submodule, compiled)

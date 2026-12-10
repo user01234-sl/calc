@@ -25,7 +25,7 @@ inline std::string to_lower_copy(const std::string& text) {
 inline const std::vector<std::string>& canonical_commands() {
     static const std::vector<std::string> commands = {
         "help", "vars", "del", "clear", "clearhistory",
-        "history", "state", "ans", "quit"};
+        "history", "state", "ans", "copy", "quit"};
     return commands;
 }
 
@@ -40,6 +40,7 @@ inline const std::vector<std::string>& command_aliases() {
         "history",
         "state", "session",
         "ans",
+        "copy",
         "quit", "q", "exit"};
     return aliases;
 }
@@ -55,6 +56,7 @@ inline std::optional<std::string> canonical_command(const std::string& raw_name)
     if (name == "history") return "history";
     if (name == "state" || name == "session") return "state";
     if (name == "ans") return "ans";
+    if (name == "copy") return "copy";
     if (name == "quit" || name == "q" || name == "exit") return "quit";
     return std::nullopt;
 }
@@ -141,10 +143,11 @@ inline std::string command_help() {
            "  :history           Show history count\n"
            "  :state             Show saved-state file and counts\n"
            "  :ans               Show last result\n"
+           "  :copy              Copy last result to the clipboard\n"
            "  :quit              Exit (Esc also exits)\n"
            "\n"
            "Keys: Enter evaluate | Up/Down history | Left/Right edit\n"
-           "      Home/End or Ctrl+A/E | Ctrl+U/K/W delete text\n"
+           "      Home/End or Ctrl+A/E | Ctrl+U/K/W kill, Ctrl+Y paste\n"
            "Tip: x = 5 defines x; ans is the last result.";
 }
 
@@ -199,6 +202,12 @@ inline std::optional<std::string> command_help_for(const std::string& topic) {
         return std::string(":ans\n"
                            "  Show the last successful result. Typing any\n"
                            "  expression updates it, e.g. ans * 2.");
+    }
+    if (*canonical == "copy") {
+        return std::string(":copy\n"
+                           "  Copy the last result (ans) to the clipboard,\n"
+                           "  via termux-clipboard-set/pbcopy/wl-copy/xclip\n"
+                           "  if available, else the terminal (OSC 52).");
     }
     if (*canonical == "quit") {
         return std::string(":quit\n"
