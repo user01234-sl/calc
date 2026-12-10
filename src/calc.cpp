@@ -31,6 +31,14 @@ const std::string& Engine::last_error() const {
     return impl_->last_error;
 }
 
+double Engine::ans() const {
+    return impl_->ans;
+}
+
+void Engine::set_ans(double value) {
+    impl_->ans = value;  // the symbol table references this member directly
+}
+
 void Engine::clear() {
     // Recreate the symbol table from scratch so no dangling references remain.
     impl_ = std::make_unique<Impl>();
@@ -186,6 +194,42 @@ std::string strip_error_code(const std::string& diagnostic) {
 }
 
 } // namespace
+
+bool Engine::set_variable(const std::string& name, double value) {
+    if (name.empty() || !is_ident_start(name.front())) {
+        return false;
+    }
+    for (char c : name) {
+        if (!is_ident_char(c)) {
+            return false;
+        }
+    }
+    if (name == "ans") {
+        return false;  // reserved; use set_ans()
+    }
+
+    if (impl_->symbols.symbol_exists(name)) {
+        // Existing user variable: the symbol table references the map
+        // entry, so assigning in place updates what expressions see.
+        // Built-in constants (pi, e, ...) are not in vars -> reject.
+        auto it = impl_->vars.find(name);
+        if (it == impl_->vars.end()) {
+            return false;
+        }
+        it->second = value;
+        return true;
+    }
+
+    // New variable, backed by a stable std::map entry (see Impl).
+    auto [it, inserted] = impl_->vars.emplace(name, value);
+    if (!impl_->symbols.add_variable(it->first, it->second)) {
+        if (inserted) {
+            impl_->vars.erase(it);
+        }
+        return false;
+    }
+    return true;
+}
 
 std::optional<double> Engine::evaluate(const std::string& expr) {
     impl_->last_error.clear();

@@ -133,6 +133,40 @@ TEST_CASE("clear removes variables but keeps constants and ans") {
     CHECK(ok(e, "2 * 3") == doctest::Approx(6));
 }
 
+TEST_CASE("set_variable creates and updates variables (session restore)") {
+    calc::Engine e;
+    CHECK(e.set_variable("x", 5));
+    CHECK(ok(e, "x * 2") == doctest::Approx(10));
+
+    // Updating an existing variable takes effect immediately.
+    CHECK(e.set_variable("x", 7));
+    CHECK(ok(e, "x") == doctest::Approx(7));
+    CHECK(e.variables().at("x") == doctest::Approx(7));
+
+    // Invalid identifiers and reserved names are rejected...
+    CHECK_FALSE(e.set_variable("", 1));
+    CHECK_FALSE(e.set_variable("1x", 1));
+    CHECK_FALSE(e.set_variable("x y", 1));
+    CHECK_FALSE(e.set_variable("pi", 3));
+    CHECK_FALSE(e.set_variable("e", 3));
+    CHECK_FALSE(e.set_variable("ans", 3));
+    // ...and none of them left anything behind.
+    CHECK(e.variables().size() == 1);
+    CHECK(ok(e, "pi") == doctest::Approx(3.14159265358979));
+}
+
+TEST_CASE("set_ans and ans() round-trip the last result") {
+    calc::Engine e;
+    CHECK(e.ans() == doctest::Approx(0));
+    (void)e.evaluate("2 + 3");
+    CHECK(e.ans() == doctest::Approx(5));
+
+    e.set_ans(42);
+    CHECK(e.ans() == doctest::Approx(42));
+    CHECK(ok(e, "ans + 1") == doctest::Approx(43));
+    CHECK(e.ans() == doctest::Approx(43));
+}
+
 TEST_CASE("last_error reports parse failures and is cleared by success") {
     calc::Engine e;
     CHECK(e.last_error().empty());

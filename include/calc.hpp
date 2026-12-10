@@ -33,6 +33,18 @@ public:
     // Currently stored variables (name -> value), for display.
     const std::map<std::string, double>& variables() const;
 
+    // The last successful result (the "ans" variable).
+    double ans() const;
+
+    // Set a user variable directly, creating it if needed. Returns false
+    // if the name is not a valid identifier or is reserved (a built-in
+    // constant, or "ans" -- use set_ans() for that). Loading persisted
+    // session state uses this; normal evaluation uses assignment syntax.
+    bool set_variable(const std::string& name, double value);
+
+    // Restore the "ans" variable to a previously saved value.
+    void set_ans(double value);
+
     // Remove a single user variable. Returns true if it existed.
     bool remove_variable(const std::string& name);
 

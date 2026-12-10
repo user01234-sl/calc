@@ -1,6 +1,7 @@
 #include "calc.hpp"
 #include "cli.hpp"
 #include "line_editor.hpp"
+#include "session.hpp"
 
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/screen_interactive.hpp"
@@ -35,9 +36,26 @@ std::string program_name(const char* argv0) {
     return name.empty() ? "calc-tui" : name;
 }
 
+// Restore variables and `ans` from persisted state. Invalid entries
+// (e.g. a hand-edited file naming a constant) are silently skipped by
+// Engine::set_variable.
+void apply_session(calc::Engine& engine, const calc::SessionState& state) {
+    for (const auto& [name, value] : state.variables) {
+        engine.set_variable(name, value);
+    }
+    if (state.has_ans) {
+        engine.set_ans(state.ans);
+    }
+}
+
 // Batch mode: print the result and exit (0 ok, 1 evaluation error).
+// Saved variables/`ans` are loaded so `calc-tui "x * 2"` sees state from
+// earlier interactive sessions, but batch runs never modify the file.
 int run_batch(const std::string& expression) {
     calc::Engine engine;
+    if (auto saved = calc::load_session(calc::session_state_path())) {
+        apply_session(engine, *saved);
+    }
     const auto result = engine.evaluate(expression);
     if (!result) {
         std::cerr << "calc-tui: " << engine.last_error() << "\n";
@@ -92,6 +110,34 @@ int main(int argc, char** argv) {
     // --- History ---------------------------------------------------------
     std::vector<HistoryEntry> history;
     std::size_t history_pos = 0;  // == history.size() means "editing a new line"
+
+    // --- Persisted session ----------------------------------------------
+    // Restore variables, `ans`, and history from the previous run, then
+    // save after every evaluated/command line (best-effort: a failed
+    // write never disturbs the UI).
+    const std::string state_path = calc::session_state_path();
+    if (auto saved = calc::load_session(state_path)) {
+        apply_session(engine, *saved);
+        for (const auto& entry : saved->history) {
+            history.push_back({entry.expr, entry.result});
+        }
+        history_pos = history.size();
+    }
+
+    auto persist = [&] {
+        if (state_path.empty()) {
+            return;  // persistence disabled (CALC_TUI_STATE=off)
+        }
+        calc::SessionState state;
+        state.variables = engine.variables();
+        state.ans = engine.ans();
+        state.has_ans = true;
+        state.history.reserve(history.size());
+        for (const auto& entry : history) {
+            state.history.push_back({entry.expr, entry.result});
+        }
+        (void)calc::save_session(state_path, state);
+    };
 
     auto renderer = Renderer([&] {
         // Status / result line.
@@ -161,9 +207,13 @@ int main(int argc, char** argv) {
     });
 
     // Append to history (and reset navigation to the newest position).
+    // Every state-changing action funnels through here (evaluations and
+    // commands alike), so this is also where the session is saved --
+    // which is what makes ":clear"/":del" take effect on disk too.
     auto push_history = [&](const std::string& expr, const std::string& result) {
         history.push_back({expr, result});
         history_pos = history.size();
+        persist();
     };
 
     // Handle a ":command" line. Sets `status`; some commands exit.
@@ -203,6 +253,7 @@ int main(int argc, char** argv) {
             engine.clear();
             status = "Cleared all variables.";
         } else if (cmd == "quit" || cmd == "q" || cmd == "exit") {
+            persist();
             screen.ExitLoopClosure()();
             return;
         } else {
@@ -215,6 +266,7 @@ int main(int argc, char** argv) {
 
     auto component = CatchEvent(renderer, [&](Event e) {
         if (e == Event::Escape) {
+            persist();
             screen.ExitLoopClosure()();
             return true;
         }

@@ -33,6 +33,7 @@ a recallable command history, and a few `:` commands — all live in the termina
 - **Arithmetic** with operator precedence: `+ - * / %`, `^`, plus functions
   like `pow`, `sqrt`, `sin`, `cos`, `log`, …
 - **Variables** that persist between expressions: `x = 5`, then `x * 2` → `10`
+- **Persisted session**: variables, `ans`, and history survive restarts (see below)
 - **Constants**: `pi`, `e` (and exprtk's `epsilon`, `inf`)
 - **`ans`**: the previous result (`ans * 2`)
 - **History**: browse past inputs with `↑` / `↓`
@@ -180,6 +181,23 @@ with `-`, e.g. `calc-tui -- -3 + 1`.
 | `:clear`       | Remove all variables (keeps `pi`, `e`, `ans`)   |
 | `:quit`        | Exit (also `:q`, `:exit`)                       |
 
+## Session persistence
+
+Interactive mode saves your variables, `ans`, and input history after every
+line, and restores them on the next launch — so `↑` recall and variables like
+`r` are still there tomorrow. The state file lives at the first of:
+
+1. `$CALC_TUI_STATE` (set it to `off` to disable persistence entirely)
+2. `$XDG_STATE_HOME/calc-tui/state`
+3. `~/.local/state/calc-tui/state`
+
+Writes are atomic (temp file + rename) and best-effort: a failed write never
+disturbs the UI, and a missing/corrupt file simply starts fresh. `:clear`
+removes the saved variables too; delete the file (or use `off`) to also drop
+saved history. Batch mode *reads* saved variables/`ans` — so
+`calc-tui "x * 2"` sees `x` from your interactive sessions — but never
+modifies the file.
+
 ## Testing
 
 ```bash
@@ -192,8 +210,11 @@ The suite (`tests/test_calc.cpp`) covers arithmetic and precedence, assignment
 and compound assignment, constants, scientific notation, comparison operators,
 multi-statement input, `ans`, `remove_variable`, `clear`, error handling, and
 error diagnostics. `tests/test_line_editor.cpp` covers cursor movement, deletion,
-and word/line kills, and `tests/test_cli.cpp` covers argument parsing and
-batch-mode edge cases.
+and word/line kills, `tests/test_cli.cpp` covers argument parsing and
+batch-mode edge cases, and `tests/test_session.cpp` covers session
+serialize/parse round-trips (exact double precision, escaped tabs,
+malformed-line recovery), history capping/deduplication, and atomic
+save/load.
 
 ## Project layout
 
@@ -205,6 +226,7 @@ calc/
 ├── include/calc.hpp      # Engine interface (pimpl)
 ├── include/cli.hpp       # Argument parsing (unit-tested)
 ├── include/line_editor.hpp  # Cursor-aware input buffer (unit-tested)
+├── include/session.hpp      # Persisted variables/ans/history (unit-tested)
 ├── src/calc.cpp          # exprtk engine + assignment normalizer
 ├── tests/test_calc.cpp   # doctest unit tests
 ├── .github/workflows/release.yml  # Linux aarch64 release build
