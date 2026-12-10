@@ -15,9 +15,29 @@ permissions:
   contents: write
 
 jobs:
-  linux-aarch64:
-    name: Linux aarch64
-    runs-on: ubuntu-24.04-arm
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Native runners: the test suite runs on the host.
+          - label: linux-x86_64
+            runs-on: ubuntu-24.04
+            android: "false"
+            run-tests: "true"
+          - label: linux-aarch64
+            runs-on: ubuntu-24.04-arm
+            android: "false"
+            run-tests: "true"
+          # Cross-compiled with the Android NDK on an x86 host. The
+          # resulting Bionic binary cannot run on the host, so the test
+          # step is skipped for this target.
+          - label: android-aarch64
+            runs-on: ubuntu-24.04
+            android: "true"
+            run-tests: "false"
+    runs-on: ${{ matrix.runs-on }}
     steps:
       - name: Check out (with submodules)
         uses: actions/checkout@v7
@@ -34,16 +54,71 @@ jobs:
           fi
           echo "value=$value" >> "$GITHUB_OUTPUT"
 
+      - name: Locate Android NDK
+        if: ${{ matrix.android == 'true' }}
+        id: ndk
+        run: |
+          set -euo pipefail
+          roots=("/usr/local/lib/android/sdk/ndk" "/opt/android-sdk/ndk")
+          if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+            roots=("$ANDROID_NDK_HOME" "${roots[@]}")
+          fi
+          if [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
+            roots=("$ANDROID_NDK_LATEST_HOME" "${roots[@]}")
+          fi
+          if [ -n "${ANDROID_HOME:-}" ]; then
+            roots+=("$ANDROID_HOME/ndk")
+          fi
+
+          ndk=""
+          for root in "${roots[@]}"; do
+            if [ -f "$root/build/cmake/android.toolchain.cmake" ]; then
+              ndk="$root"
+              break
+            fi
+            found="$(find "$root" -maxdepth 4 \
+              -path '*/build/cmake/android.toolchain.cmake' 2>/dev/null \
+              | sort -V | tail -n 1 || true)"
+            if [ -n "$found" ]; then
+              ndk="$(dirname "$(dirname "$(dirname "$found")")")"
+              break
+            fi
+          done
+
+          if [ -z "$ndk" ]; then
+            echo "No preinstalled NDK found; downloading r27"
+            zip="$RUNNER_TEMP/android-ndk-r27-linux.zip"
+            curl --fail --location --silent --show-error \
+              "https://dl.google.com/android/repository/android-ndk-r27-linux.zip" \
+              -o "$zip"
+            unzip -q "$zip" -d "$RUNNER_TEMP"
+            ndk="$RUNNER_TEMP/android-ndk-r27"
+          fi
+
+          echo "Using NDK at $ndk"
+          echo "path=$ndk" >> "$GITHUB_OUTPUT"
+
       - name: Configure
-        run: >
-          cmake -B build
-          -DCMAKE_BUILD_TYPE=Release
-          -DCALC_VERSION_OVERRIDE="${{ steps.version.outputs.value }}"
+        run: |
+          if [ "${{ matrix.android }}" = "true" ]; then
+            cmake -B build \
+              -DCMAKE_TOOLCHAIN_FILE="${{ steps.ndk.outputs.path }}/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=arm64-v8a \
+              -DANDROID_PLATFORM=android-24 \
+              -DANDROID_STL=c++_static \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCALC_VERSION_OVERRIDE="${{ steps.version.outputs.value }}"
+          else
+            cmake -B build \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCALC_VERSION_OVERRIDE="${{ steps.version.outputs.value }}"
+          fi
 
       - name: Build
         run: cmake --build build -j"$(nproc)"
 
       - name: Test
+        if: ${{ matrix.run-tests == 'true' }}
         run: ctest --test-dir build --output-on-failure
 
       - name: Package
@@ -51,9 +126,14 @@ jobs:
           set -euo pipefail
           version="${{ steps.version.outputs.value }}"
           mkdir -p dist
-          strip --strip-all build/calc-tui -o dist/calc-tui
+          if [ "${{ matrix.android }}" = "true" ]; then
+            "${{ steps.ndk.outputs.path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+              --strip-all build/calc-tui -o dist/calc-tui
+          else
+            strip --strip-all build/calc-tui -o dist/calc-tui
+          fi
           cp LICENSE README.md dist/
-          tar -C dist -czf "dist/calc-tui-${version}-linux-aarch64.tar.gz" \
+          tar -C dist -czf "dist/calc-tui-${version}-${{ matrix.label }}.tar.gz" \
             calc-tui LICENSE README.md
           ls -l dist
           file dist/calc-tui
@@ -61,11 +141,25 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: calc-tui-linux-aarch64
+          name: calc-tui-${{ matrix.label }}
           path: dist/*.tar.gz
 
-      - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
+  # Single publishing job for the whole matrix: avoids every architecture
+  # job racing to create the same GitHub release. On workflow_dispatch
+  # this job is skipped and only the build artifacts are kept.
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all package artifacts
+        uses: actions/download-artifact@v7
+        with:
+          merge-multiple: true
+          path: dist
+
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.tar.gz

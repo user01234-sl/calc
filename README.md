@@ -59,18 +59,21 @@ Everything is fetched/built automatically by the install script.
 
 | Platform | How to get it |
 |----------|---------------|
-| Termux / Android aarch64 (arm64-v8a) | build from source (`./install.sh`) |
+| Termux / Android aarch64 (arm64-v8a) | `calc-tui-<version>-android-aarch64.tar.gz` from [Releases](https://github.com/user01234-sl/calc/releases), or build from source (`./install.sh`) |
+| Linux x86_64 (glibc ≥ 2.39) | `calc-tui-<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/user01234-sl/calc/releases) |
 | Linux aarch64 (glibc ≥ 2.39) | `calc-tui-<version>-linux-aarch64.tar.gz` from [Releases](https://github.com/user01234-sl/calc/releases) |
-| Anything else (x86_64, 32-bit ARM, …) | build from source |
+| Anything else (32-bit ARM, macOS, Windows, …) | build from source |
 
-The prebuilt Termux binary links Android's Bionic libc (`/system/bin/linker64`),
-so it does not run on x86_64 devices/emulators, 32-bit ARM, or regular aarch64
-Linux distributions. The released Linux binary uses
-`/lib/ld-linux-aarch64.so.1` (glibc) and does not run inside Termux — the two
-builds are not interchangeable.
+The Android binary links Android's Bionic libc (`/system/bin/linker64`), so it
+runs in Termux / on Android arm64 devices only — not on x86_64 devices or
+emulators, 32-bit ARM, or regular Linux distributions. The Linux binaries use
+glibc (`/lib/ld-linux-aarch64.so.1` / `/lib64/ld-linux-x86-64.so.2`) and do not
+run inside Termux — the builds are not interchangeable.
 
-Linux binaries are built in CI on the `ubuntu-24.04-arm` runner whenever a `v*`
-tag is pushed, so their minimum glibc is the runner's (2.39 for Ubuntu 24.04).
+Release binaries are built in CI whenever a `v*` tag is pushed: Linux builds
+run natively on `ubuntu-24.04` / `ubuntu-24.04-arm` runners (hence the glibc
+2.39 floor), and the Android build is cross-compiled with the Android NDK
+(arm64-v8a, API 24+) and therefore isn't test-run in CI.
 
 On any other platform, build from source:
 
