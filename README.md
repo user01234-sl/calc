@@ -225,16 +225,6 @@ calc/
 - **Undefined variables are errors:** only assignment targets are created
   automatically, so a typo surfaces as an error instead of silently becoming `0`.
 
-## Releasing
-
-Push a `v*` tag and CI builds, tests, and attaches the Linux aarch64 tarball to
-the GitHub release:
-
-```bash
-git tag v0.2.1
-git push origin v0.2.1
-```
-
 ## License
 
 Released under the [MIT License](LICENSE).
