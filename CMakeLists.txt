@@ -19,15 +19,16 @@ target_include_directories(calc_core PUBLIC include)
 target_include_directories(calc_core PRIVATE deps/exprtk)
 
 # --- Interactive TUI app ---
-add_executable(calc main.cpp)
-target_link_libraries(calc PRIVATE
+# Named "calc-tui", not "calc", so it never shadows the Termux `calc` package.
+add_executable(calc-tui main.cpp)
+target_link_libraries(calc-tui PRIVATE
     calc_core
     ftxui::screen
     ftxui::dom
     ftxui::component
 )
 find_package(Threads REQUIRED)
-target_link_libraries(calc PRIVATE Threads::Threads)
+target_link_libraries(calc-tui PRIVATE Threads::Threads)
 
 # --- Unit tests (doctest) ---
 option(CALC_BUILD_TESTS "Build the unit tests" ON)

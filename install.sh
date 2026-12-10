@@ -3,8 +3,8 @@
 # install.sh — build (and optionally install) the calc TUI calculator.
 #
 # Usage:
-#   ./install.sh             Build only (binary at ./build/calc)
-#   ./install.sh --install   Build and install to ~/.local/bin/calc
+#   ./install.sh             Build only (binary at ./build/calc-tui)
+#   ./install.sh --install   Build and install to ~/.local/bin/calc-tui
 #   ./install.sh --test      Build and run the unit tests
 #   ./install.sh --clean     Remove the build directory first
 #
@@ -104,16 +104,16 @@ fi
 
 # --- Optional install ---------------------------------------------------
 if [ "$DO_INSTALL" -eq 1 ]; then
-    info "Installing to $INSTALL_DIR/calc"
+    info "Installing to $INSTALL_DIR/calc-tui"
     mkdir -p "$INSTALL_DIR"
-    cp build/calc "$INSTALL_DIR/calc"
-    chmod +x "$INSTALL_DIR/calc"
-    info "Installed: $INSTALL_DIR/calc"
+    cp build/calc-tui "$INSTALL_DIR/calc-tui"
+    chmod +x "$INSTALL_DIR/calc-tui"
+    info "Installed: $INSTALL_DIR/calc-tui"
     case ":$PATH:" in
         *":$INSTALL_DIR:"*) ;;
-        *) warn "$INSTALL_DIR is not on your PATH; add it to run 'calc' directly." ;;
+        *) warn "$INSTALL_DIR is not on your PATH; add it to run 'calc-tui' directly." ;;
     esac
 else
-    info "Build complete: $SCRIPT_DIR/build/calc"
-    info "Run it with: ./build/calc"
+    info "Build complete: $SCRIPT_DIR/build/calc-tui"
+    info "Run it with: ./build/calc-tui"
 fi

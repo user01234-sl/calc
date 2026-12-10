@@ -55,10 +55,15 @@ Everything is fetched/built automatically by the install script.
 ```bash
 git clone --recurse-submodules https://github.com/user01234-sl/calc.git
 cd calc
-./install.sh            # build -> ./build/calc
-./install.sh --install  # also install to ~/.local/bin/calc
+./install.sh            # build -> ./build/calc-tui
+./install.sh --install  # also install to ~/.local/bin/calc-tui
 ./install.sh --test     # build and run the tests
 ```
+
+The binary is called **`calc-tui`**, not `calc`, so it can't shadow the
+[`calc` package](https://packages.termux.dev/) that Termux ships (an unrelated
+arbitrary-precision calculator). This also means `pkg install calc` stays safe
+to use.
 
 `install.sh` checks for `git`, `cmake`, and a compiler, installing them with
 `pkg install -y` (Termux) or `apt` if they're missing, then builds everything.
@@ -77,7 +82,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 
 # Run
-./build/calc
+./build/calc-tui
 ```
 
 > The `deps/doctest/doctest.h` header is vendored in the repo, so tests build
@@ -132,7 +137,7 @@ multi-statement input, `ans`, `remove_variable`, `clear`, and error handling.
 
 ```
 calc/
-├── CMakeLists.txt        # ftxui + calc_core lib + calc app + calc_tests
+├── CMakeLists.txt        # ftxui + calc_core lib + calc-tui app + calc_tests
 ├── install.sh            # dependency check, build, optional install/test
 ├── main.cpp              # FTXUI terminal interface
 ├── include/calc.hpp      # Engine interface (pimpl)
